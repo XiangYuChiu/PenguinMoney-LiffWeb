@@ -207,6 +207,62 @@
     }
     .amount { color: var(--danger); font-weight: 750; font-size: 15px; white-space: nowrap; }
 
+    /* ---------- 分頁 ---------- */
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      margin-top: 16px; padding: 4px;
+      background: rgba(0, 0, 0, .14); border-radius: 14px;
+    }
+    .tab {
+      min-height: 38px; border: 0; border-radius: 11px;
+      background: transparent; color: rgba(255, 255, 255, .85);
+      font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .tab.active { background: #fff; color: var(--brand); }
+
+    /* ---------- 預算調整 ---------- */
+    .stepper { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .step-btn {
+      width: 40px; height: 40px; flex-shrink: 0;
+      border: 1px solid var(--border); border-radius: 12px;
+      background: var(--surface-2); color: var(--brand-2);
+      font: inherit; font-size: 22px; font-weight: 700; line-height: 1;
+      display: grid; place-items: center; cursor: pointer;
+      touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    }
+    .step-btn:active:not(:disabled) { background: var(--brand-soft); }
+    .step-btn:disabled { opacity: .35; cursor: default; }
+    .step-val { min-width: 92px; text-align: center; font-size: 16px; font-weight: 750; white-space: nowrap; }
+    .step-val.changed { color: var(--brand-2); }
+    .step-val.big { font-size: 24px; min-width: 130px; }
+
+    .edit-total { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .edit-total .step-btn { width: 48px; height: 48px; font-size: 26px; }
+    .edit-was { text-align: center; font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 6px; }
+    .alloc { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+    .alloc b { font-weight: 750; }
+    .alloc .over { color: var(--danger); }
+
+    .edit-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .edit-row:last-child { border-bottom: 0; }
+    .edit-info { flex: 1; min-width: 0; }
+    .edit-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+    .edit-spent { font-size: 12px; color: var(--muted); margin: 3px 0 0 18px; }
+    .edit-spent.over { color: var(--danger); }
+
+    .save-bar {
+      position: sticky; bottom: 0; z-index: 5;
+      display: flex; gap: 10px; margin: 0 -14px; padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+      background: var(--background);
+    }
+    .save-bar button {
+      min-height: 46px; border: 0; border-radius: 14px;
+      font: inherit; font-size: 15px; font-weight: 750; cursor: pointer;
+    }
+    .btn-ghost { flex: 1; background: var(--surface); color: var(--muted); box-shadow: var(--shadow); }
+    .btn-primary { flex: 2; background: var(--brand); color: #fff; }
+    .save-bar button:disabled { opacity: .45; cursor: default; }
+
     .foot { text-align: center; font-size: 11px; color: var(--muted); opacity: .75; padding: 4px 0 10px; line-height: 1.6; word-break: break-all; }
 
     /* ---------- 狀態 ---------- */
@@ -263,10 +319,53 @@
       <div class="total-label" id="totalLabel">本月總支出</div>
       <div class="total" id="totalAmount">—</div>
       <div class="count" id="recordCount">正在取得紀錄…</div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" id="tabExpense" role="tab" aria-selected="true" data-tab="expense">支出明細</button>
+        <button class="tab" id="tabBudget" role="tab" aria-selected="false" data-tab="budget">預算調整</button>
+      </div>
     </header>
 
     <main class="content">
       <div id="status" class="status" role="status">正在連線並驗證 LINE 身分…</div>
+
+      <div id="panelBudget" hidden>
+        <div id="budgetEditEmpty" class="card notice" hidden><span class="emoji">🐧</span><span id="budgetEditEmptyText">這個月份尚未建立預算，請先在 LINE 聊天室輸入「預算」建立。</span></div>
+
+        <div id="budgetEditor" hidden>
+          <section class="card">
+            <div class="section-head">
+              <h2 class="section-title">本月總預算</h2>
+              <span class="section-note">每次 ±1,000</span>
+            </div>
+            <div class="edit-total">
+              <button class="step-btn" id="totalMinus" aria-label="總預算減少 1000">−</button>
+              <div class="step-val big" id="totalEditValue">—</div>
+              <button class="step-btn" id="totalPlus" aria-label="總預算增加 1000">+</button>
+            </div>
+            <div class="edit-was" id="totalEditWas"></div>
+            <div class="alloc">
+              <span>分類合計 <b id="allocSum">—</b></span>
+              <span id="allocRest">—</span>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="section-head">
+              <h2 class="section-title">分類預算</h2>
+              <span class="section-note">每次 ±1,000</span>
+            </div>
+            <div id="categoryEditList"></div>
+          </section>
+
+          <div class="save-bar">
+            <button class="btn-ghost" id="budgetReset" disabled>還原</button>
+            <button class="btn-primary" id="budgetSave" disabled>儲存變更</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="panelExpense">
 
       <section class="card">
         <div class="stats">
@@ -328,6 +427,7 @@
         <div id="expenseList"></div>
         <div id="emptyState" class="notice" hidden><span class="emoji">🧾</span>沒有符合條件的支出紀錄</div>
       </section>
+      </div>
       <div class="foot" id="foot"></div>
     </main>
   </div>
@@ -344,7 +444,7 @@
     const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
     // 網頁版本：頁尾會顯示，用來確認 LINE 載入的是不是最新頁面
-    const PAGE_VERSION = "2026-11-24.3";
+    const PAGE_VERSION = "2026-11-30.1";
 
     let idToken = null;
     let allRecords = [];
@@ -395,6 +495,8 @@
 
       // 不查詢未來的月份
       if (next.year > now.year || (next.year === now.year && next.month > now.month)) return;
+      if (budgetSaving) return;
+      if (isBudgetDirty() && !confirm("預算調整尚未儲存，確定要切換月份並放棄變更嗎？")) return;
 
       selected = next;
       resetFilters();
@@ -438,7 +540,15 @@
       location.reload();
     }
 
-    async function callMonthApi(year, month) {
+    function callMonthApi(year, month) {
+      return callApi({ action: "liff_month", year: year, month: month }, "讀取支出資料失敗");
+    }
+
+    function callBudgetUpdateApi(year, month, total, categories) {
+      return callApi({ action: "liff_budget_update", year: year, month: month, total: total, categories: categories }, "儲存預算失敗");
+    }
+
+    async function callApi(payload, failText) {
       idToken = liff.getIDToken();
 
       if (!idToken || isIdTokenExpired()) {
@@ -450,17 +560,17 @@
       const response = await fetch(GAS_API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "liff_month", idToken: idToken, year: year, month: month }),
+        body: JSON.stringify(Object.assign({ idToken: idToken }, payload)),
         redirect: "follow"
       });
 
       if (!response.ok)
-        throw new Error("讀取支出資料失敗（HTTP " + response.status + "）。");
+        throw new Error(`${failText}（HTTP ${response.status}）。`);
 
       const result = await response.json();
 
       if (!result || result.success !== true) {
-        const message = (result && result.error) || "讀取支出資料失敗。";
+        const message = (result && result.error) || `${failText}。`;
         // 依後端錯誤碼判斷（v2.23.2 起），不比對訊息文字
         if (result && result.code === "AUTH_FAILED") reauthenticate();
         throw new Error(message);
@@ -493,6 +603,7 @@
         renderBreakdown();
         rebuildFilters();
         renderRecords();
+        resetBudgetDraft();
         showStatus("");
       } catch (error) {
         if (seq !== requestSeq) return;
@@ -514,6 +625,7 @@
         $("clearFilters").hidden = true;
         $("breakdownCard").hidden = true;
         $("budgetCard").hidden = true;
+        resetBudgetDraft();
         $("emptyState").hidden = false;
         $("emptyState").lastChild.textContent = "目前無法載入支出紀錄。";
         $("filteredCount").textContent = "—";
@@ -851,6 +963,200 @@
       });
     }
 
+    // ---------- 分頁 ----------
+    function switchTab(name) {
+      document.querySelectorAll(".tab").forEach(tab => {
+        const active = tab.dataset.tab === name;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      $("panelExpense").hidden = name !== "expense";
+      $("panelBudget").hidden = name !== "budget";
+    }
+
+    // ---------- 預算調整（+/- 每次 1,000）----------
+    const BUDGET_STEP = 1000;
+    let budgetDraft = null; // { total, categories: {名稱: 金額} }；該月沒有預算時為 null
+    let budgetSaving = false;
+    let budgetEditNames = []; // 分類顯示順序（依已儲存的預算由大到小，調整時不會跳動）
+
+    function savedBudget() {
+      const budget = currentData && currentData.budget;
+      return budget && typeof budget === "object" ? budget : null;
+    }
+
+    function savedCategoryAmount(name) {
+      const budget = savedBudget();
+      return budget ? Number((budget.categories || {})[name]) || 0 : 0;
+    }
+
+    function resetBudgetDraft() {
+      const budget = savedBudget();
+      budgetDraft = null;
+      budgetEditNames = [];
+
+      if (budget) {
+        const categories = {};
+        Object.keys(budget.categories || {}).forEach(name => { categories[name] = savedCategoryAmount(name); });
+        budgetDraft = { total: Number(budget.total) || 0, categories };
+        budgetEditNames = Object.keys(categories).sort((a, b) => categories[b] - categories[a]);
+      }
+
+      buildBudgetEditor();
+    }
+
+    function isBudgetDirty() {
+      const budget = savedBudget();
+      if (!budget || !budgetDraft) return false;
+      if (budgetDraft.total !== (Number(budget.total) || 0)) return true;
+      return budgetEditNames.some(name => budgetDraft.categories[name] !== savedCategoryAmount(name));
+    }
+
+    function stepAmount(value, delta) {
+      return Math.max(0, value + delta);
+    }
+
+    function buildBudgetEditor() {
+      const empty = $("budgetEditEmpty");
+      const editor = $("budgetEditor");
+      const list = $("categoryEditList");
+      list.replaceChildren();
+
+      if (!budgetDraft) {
+        editor.hidden = true;
+        empty.hidden = false;
+        $("budgetEditEmptyText").textContent =
+          !currentData ? "目前無法載入預算。" :
+          currentData.budget === undefined ? "後端版本過舊，無法讀取預算。" :
+          "這個月份尚未建立預算，請先在 LINE 聊天室輸入「預算」建立。";
+        return;
+      }
+
+      empty.hidden = true;
+      editor.hidden = false;
+
+      const spent = spentByCategory();
+      budgetEditNames.forEach(name => {
+        const row = el("div", "edit-row");
+        row.dataset.category = name;
+
+        const info = el("div", "edit-info");
+        const title = el("div", "edit-name");
+        const dot = el("span", "dot");
+        dot.style.background = colorOf(name);
+        title.append(dot, el("span", "", name));
+        info.append(title, el("div", "edit-spent"));
+        row.dataset.spent = String(spent[name] || 0);
+
+        const stepper = el("div", "stepper");
+        const minus = el("button", "step-btn", "−");
+        const value = el("div", "step-val");
+        const plus = el("button", "step-btn", "+");
+        minus.type = plus.type = "button";
+        minus.setAttribute("aria-label", `${name} 減少 1000`);
+        plus.setAttribute("aria-label", `${name} 增加 1000`);
+        minus.addEventListener("click", () => changeCategoryBudget(name, -BUDGET_STEP));
+        plus.addEventListener("click", () => changeCategoryBudget(name, BUDGET_STEP));
+        stepper.append(minus, value, plus);
+
+        row.append(info, stepper);
+        list.append(row);
+      });
+
+      if (budgetEditNames.length === 0)
+        list.append(el("div", "notice", "這個月的預算沒有設定分類。"));
+
+      updateBudgetEditor();
+    }
+
+    // 只更新數字與按鈕狀態，不重建 DOM（連點時按鈕不會閃動）
+    function updateBudgetEditor() {
+      if (!budgetDraft) return;
+
+      const savedTotal = Number(savedBudget().total) || 0;
+      const totalValue = $("totalEditValue");
+      totalValue.textContent = money(budgetDraft.total);
+      totalValue.classList.toggle("changed", budgetDraft.total !== savedTotal);
+      $("totalEditWas").textContent = budgetDraft.total !== savedTotal ? `原本 ${money(savedTotal)}` : "";
+      $("totalMinus").disabled = budgetSaving || budgetDraft.total <= 0;
+      $("totalPlus").disabled = budgetSaving;
+
+      const allocated = budgetEditNames.reduce((sum, name) => sum + budgetDraft.categories[name], 0);
+      const rest = budgetDraft.total - allocated;
+      $("allocSum").textContent = money(allocated);
+      const restEl = $("allocRest");
+      restEl.textContent = rest >= 0 ? `未分配 ${money(rest)}` : `超出總預算 ${money(-rest)}`;
+      restEl.classList.toggle("over", rest < 0);
+
+      document.querySelectorAll("#categoryEditList .edit-row").forEach(row => {
+        const name = row.dataset.category;
+        const amount = budgetDraft.categories[name];
+        const used = Number(row.dataset.spent) || 0;
+        const [minus, value, plus] = row.querySelector(".stepper").children;
+
+        value.textContent = money(amount);
+        value.classList.toggle("changed", amount !== savedCategoryAmount(name));
+        minus.disabled = budgetSaving || amount <= 0;
+        plus.disabled = budgetSaving;
+
+        const spentEl = row.querySelector(".edit-spent");
+        spentEl.textContent = `已花 ${money(used)}` + (used > amount ? `・超支 ${money(used - amount)}` : `・剩 ${money(amount - used)}`);
+        spentEl.classList.toggle("over", used > amount);
+      });
+
+      const dirty = isBudgetDirty();
+      $("budgetReset").disabled = budgetSaving || !dirty;
+      $("budgetSave").disabled = budgetSaving || !dirty;
+      $("budgetSave").textContent = budgetSaving ? "儲存中…" : "儲存變更";
+    }
+
+    function changeTotalBudget(delta) {
+      if (!budgetDraft || budgetSaving) return;
+      budgetDraft.total = stepAmount(budgetDraft.total, delta);
+      updateBudgetEditor();
+    }
+
+    function changeCategoryBudget(name, delta) {
+      if (!budgetDraft || budgetSaving) return;
+      budgetDraft.categories[name] = stepAmount(budgetDraft.categories[name], delta);
+      updateBudgetEditor();
+    }
+
+    let statusHideTimer = null;
+    async function saveBudget() {
+      if (budgetSaving || !isBudgetDirty()) return;
+
+      budgetSaving = true;
+      updateBudgetEditor();
+      showStatus("正在儲存預算…");
+
+      try {
+        const result = await callBudgetUpdateApi(selected.year, selected.month, budgetDraft.total, budgetDraft.categories);
+
+        if (currentData && currentData.year === result.year && currentData.month === result.month) {
+          currentData.budget = result.budget;
+          computeCategoryColors(spentByCategory());
+          renderBudget();
+          renderFoot();
+        }
+
+        budgetSaving = false;
+        resetBudgetDraft();
+        showStatus("✅ 預算已更新");
+        clearTimeout(statusHideTimer);
+        statusHideTimer = setTimeout(() => {
+          if ($("status").textContent === "✅ 預算已更新") showStatus("");
+        }, 2500);
+      } catch (error) {
+        console.error("[LIFF] 儲存預算失敗", error);
+        if (reauthing) return;
+        showStatus(error.message || "儲存預算失敗，請稍後再試。", true);
+      } finally {
+        budgetSaving = false;
+        updateBudgetEditor();
+      }
+    }
+
     // ---------- 初始化 ----------
     async function initialize() {
       selected = currentYearMonth();
@@ -862,6 +1168,13 @@
       $("categoryFilter").addEventListener("change", renderRecords);
       $("dateFilter").addEventListener("change", renderRecords);
       $("clearFilters").addEventListener("click", () => { resetFilters(); renderRecords(); });
+      document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
+      $("totalMinus").addEventListener("click", () => changeTotalBudget(-BUDGET_STEP));
+      $("totalPlus").addEventListener("click", () => changeTotalBudget(BUDGET_STEP));
+      $("budgetReset").addEventListener("click", resetBudgetDraft);
+      $("budgetSave").addEventListener("click", saveBudget);
+      // 有未儲存的預算調整時，關閉頁面前提醒
+      window.addEventListener("beforeunload", event => { if (isBudgetDirty()) event.preventDefault(); });
 
       try {
         if (!window.liff)
