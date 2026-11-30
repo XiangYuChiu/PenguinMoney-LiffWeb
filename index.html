@@ -232,9 +232,17 @@
     }
     .step-btn:active:not(:disabled) { background: var(--brand-soft); }
     .step-btn:disabled { opacity: .35; cursor: default; }
-    .step-val { min-width: 92px; text-align: center; font-size: 16px; font-weight: 750; white-space: nowrap; }
-    .step-val.changed { color: var(--brand-2); }
-    .step-val.big { font-size: 24px; min-width: 130px; }
+    /* 金額可直接點擊輸入：平常看起來像文字，底下虛線提示可編輯 */
+    input.step-val {
+      width: 104px; min-width: 0; min-height: 40px; padding: 6px 4px;
+      border: 0; border-bottom: 1.5px dashed var(--border); border-radius: 8px;
+      background: transparent; color: var(--text);
+      text-align: center; font-size: 16px; font-weight: 750;
+    }
+    input.step-val:focus { background: var(--surface-2); border-bottom-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(23, 142, 98, .18); }
+    input.step-val.changed { color: var(--brand-2); }
+    input.step-val.big { width: 150px; font-size: 24px; }
+    input.step-val:disabled { opacity: .6; }
 
     .edit-total { display: flex; align-items: center; justify-content: center; gap: 12px; }
     .edit-total .step-btn { width: 48px; height: 48px; font-size: 26px; }
@@ -336,11 +344,11 @@
           <section class="card">
             <div class="section-head">
               <h2 class="section-title">本月總預算</h2>
-              <span class="section-note">每次 ±1,000</span>
+              <span class="section-note">±1,000 或點金額輸入</span>
             </div>
             <div class="edit-total">
               <button class="step-btn" id="totalMinus" aria-label="總預算減少 1000">−</button>
-              <div class="step-val big" id="totalEditValue">—</div>
+              <input class="step-val big" id="totalEditValue" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="總預算金額">
               <button class="step-btn" id="totalPlus" aria-label="總預算增加 1000">+</button>
             </div>
             <div class="edit-was" id="totalEditWas"></div>
@@ -353,7 +361,7 @@
           <section class="card">
             <div class="section-head">
               <h2 class="section-title">分類預算</h2>
-              <span class="section-note">每次 ±1,000</span>
+              <span class="section-note">±1,000 或點金額輸入</span>
             </div>
             <div id="categoryEditList"></div>
           </section>
@@ -444,7 +452,7 @@
     const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
     // 網頁版本：頁尾會顯示，用來確認 LINE 載入的是不是最新頁面
-    const PAGE_VERSION = "2026-11-30.1";
+    const PAGE_VERSION = "2026-11-30.2";
 
     let idToken = null;
     let allRecords = [];
@@ -1050,7 +1058,8 @@
 
         const stepper = el("div", "stepper");
         const minus = el("button", "step-btn", "−");
-        const value = el("div", "step-val");
+        const value = createAmountInput(`${name} 預算金額`);
+        bindAmountInput(value, amount => setCategoryBudget(name, amount));
         const plus = el("button", "step-btn", "+");
         minus.type = plus.type = "button";
         minus.setAttribute("aria-label", `${name} 減少 1000`);
@@ -1075,7 +1084,8 @@
 
       const savedTotal = Number(savedBudget().total) || 0;
       const totalValue = $("totalEditValue");
-      totalValue.textContent = money(budgetDraft.total);
+      showAmount(totalValue, budgetDraft.total);
+      totalValue.disabled = budgetSaving;
       totalValue.classList.toggle("changed", budgetDraft.total !== savedTotal);
       $("totalEditWas").textContent = budgetDraft.total !== savedTotal ? `原本 ${money(savedTotal)}` : "";
       $("totalMinus").disabled = budgetSaving || budgetDraft.total <= 0;
@@ -1094,7 +1104,8 @@
         const used = Number(row.dataset.spent) || 0;
         const [minus, value, plus] = row.querySelector(".stepper").children;
 
-        value.textContent = money(amount);
+        showAmount(value, amount);
+        value.disabled = budgetSaving;
         value.classList.toggle("changed", amount !== savedCategoryAmount(name));
         minus.disabled = budgetSaving || amount <= 0;
         plus.disabled = budgetSaving;
@@ -1111,15 +1122,62 @@
     }
 
     function changeTotalBudget(delta) {
-      if (!budgetDraft || budgetSaving) return;
-      budgetDraft.total = stepAmount(budgetDraft.total, delta);
-      updateBudgetEditor();
+      if (budgetDraft) setTotalBudget(stepAmount(budgetDraft.total, delta));
     }
 
     function changeCategoryBudget(name, delta) {
+      if (budgetDraft) setCategoryBudget(name, stepAmount(budgetDraft.categories[name], delta));
+    }
+
+    function setTotalBudget(amount) {
       if (!budgetDraft || budgetSaving) return;
-      budgetDraft.categories[name] = stepAmount(budgetDraft.categories[name], delta);
+      budgetDraft.total = amount;
       updateBudgetEditor();
+    }
+
+    function setCategoryBudget(name, amount) {
+      if (!budgetDraft || budgetSaving) return;
+      budgetDraft.categories[name] = amount;
+      updateBudgetEditor();
+    }
+
+    // ---------- 金額輸入框（點數字直接輸入，精確到個位數）----------
+    const MAX_BUDGET = 100000000;
+
+    function createAmountInput(label) {
+      const input = el("input", "step-val");
+      input.type = "text";
+      input.inputMode = "numeric";
+      input.autocomplete = "off";
+      input.setAttribute("enterkeyhint", "done");
+      input.setAttribute("aria-label", label);
+      return input;
+    }
+
+    // 去掉 $ 與千分位逗號（可貼上「$3,500」），四捨五入到個位數；空白或無效視為 0，上限 1 億
+    function parseAmountInput(text) {
+      const value = parseFloat(String(text || "").replace(/[^\d.]/g, ""));
+      return Number.isFinite(value) ? Math.min(Math.round(value), MAX_BUDGET) : 0;
+    }
+
+    // 輸入中顯示純數字方便修改；離開後顯示 $3,500 格式
+    function showAmount(input, amount) {
+      if (document.activeElement === input) return;
+      input.value = money(amount);
+    }
+
+    function bindAmountInput(input, onChange) {
+      input.addEventListener("focus", () => {
+        input.value = String(parseAmountInput(input.value));
+        setTimeout(() => input.select(), 0);
+      });
+      // 邊輸入邊更新「分類合計 / 未分配」與儲存按鈕
+      input.addEventListener("input", () => onChange(parseAmountInput(input.value)));
+      input.addEventListener("blur", () => {
+        onChange(parseAmountInput(input.value));
+        input.value = money(parseAmountInput(input.value));
+      });
+      input.addEventListener("keydown", event => { if (event.key === "Enter") input.blur(); });
     }
 
     let statusHideTimer = null;
@@ -1171,6 +1229,7 @@
       document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
       $("totalMinus").addEventListener("click", () => changeTotalBudget(-BUDGET_STEP));
       $("totalPlus").addEventListener("click", () => changeTotalBudget(BUDGET_STEP));
+      bindAmountInput($("totalEditValue"), setTotalBudget);
       $("budgetReset").addEventListener("click", resetBudgetDraft);
       $("budgetSave").addEventListener("click", saveBudget);
       // 有未儲存的預算調整時，關閉頁面前提醒
