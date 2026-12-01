@@ -388,6 +388,14 @@
         </div>
       </section>
 
+      <section class="card" id="noBudgetCard" hidden>
+        <div class="section-head">
+          <h2 class="section-title">本月尚未建立預算</h2>
+        </div>
+        <div class="bud-remain">建立預算後，這裡會顯示各分類的使用額度。</div>
+        <button class="btn-primary" id="createBudgetBtn" type="button" style="width: 100%; min-height: 46px; margin-top: 12px; border: 0; border-radius: 14px; font: inherit; font-size: 15px; font-weight: 750; cursor: pointer;">回到 LINE 建立預算</button>
+      </section>
+
       <section class="card" id="budgetCard" hidden>
         <div class="section-head">
           <h2 class="section-title">預算使用額度</h2>
@@ -452,7 +460,7 @@
     const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
     // 網頁版本：頁尾會顯示，用來確認 LINE 載入的是不是最新頁面
-    const PAGE_VERSION = "2026-11-30.3";
+    const PAGE_VERSION = "2026-12-01.1";
 
     let idToken = null;
     let allRecords = [];
@@ -633,6 +641,7 @@
         $("clearFilters").hidden = true;
         $("breakdownCard").hidden = true;
         $("budgetCard").hidden = true;
+        $("noBudgetCard").hidden = true;
         resetBudgetDraft();
         $("emptyState").hidden = false;
         $("emptyState").lastChild.textContent = "目前無法載入支出紀錄。";
@@ -714,11 +723,30 @@
 
     // ---------- 預算使用額度 ----------
     // 整條 = 本月預算（超支時以實際花費為 100%），各分類依實際花費切段，剩餘為灰色
+    // 沒有預算時：優先直接以使用者身分送出「建立預算」（需 LIFF 開放 chat_message.write 且從聊天室開啟）；
+    // 做不到就關閉視窗，讓使用者點聊天室的「建立預算」按鈕
+    async function startCreateBudget() {
+      try {
+        if (liff.isInClient() && liff.isApiAvailable("sendMessages")) {
+          await liff.sendMessages([{ type: "text", text: "建立預算" }]);
+          liff.closeWindow();
+          return;
+        }
+      } catch (error) {
+        console.warn("[LIFF] sendMessages 失敗，改為關閉視窗", error);
+      }
+      if (liff.isInClient()) liff.closeWindow();
+      else showStatus("請回到 LINE 聊天室，點「建立預算」開始建立本月預算。");
+    }
+    $("createBudgetBtn").addEventListener("click", startCreateBudget);
+
     function renderBudget() {
       const card = $("budgetCard");
       const summary = computeBudgetSummary(currentData && currentData.budget, spentByCategory());
 
       card.hidden = !summary;
+      // 只有「本月」才提示建立預算（過去月份沒有預算是正常的）
+      $("noBudgetCard").hidden = !!summary || !isCurrentMonth(selected) || !currentData || !!(currentData.budget && Number(currentData.budget.total) > 0);
       if (!summary) return;
 
       renderBudgetHeader(summary);
