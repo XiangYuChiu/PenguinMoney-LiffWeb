@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penguin Money 捷徑設定</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE everyday: a friendly set-up card handed to friends, read on an iPhone
+   IDEA the pairing itself: LINE hands you a code, the Shortcut takes it
+   PICTURE two drawn phones: LINE reply with link + code → Shortcut prompt with the code typed in
+   COLOUR glacier blue field, white, penguin-black ink, coral-orange (penguin feet) accent
+   TYPE Noto Sans TC 900 display + Noto Sans TC
+   LAYOUT laptop: title + steps left, phones right on the blue band; phone: title, phones, button, steps */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b161c);--ink:light-dark(#0d1418,#e9f3f7);--soft:light-dark(#4a5a63,#9fb3bd);--ice:light-dark(#1f8fc7,#0f4f70);--ice2:light-dark(#e6f4fb,#12232c);--line:light-dark(#d6e6ee,#22363f);--feet:light-dark(#e8551d,#ff7a45);--card:light-dark(#ffffff,#13212a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{background:var(--ice);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+h1{font-weight:900;font-size:clamp(34px,5vw,50px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+.lead{font-size:17px;margin:0 0 22px;max-width:30em;color:#eaf6fc}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:14px;background:var(--feet);color:#fff;font-weight:700;font-size:18px;text-decoration:none;box-shadow:0 3px 0 rgb(0 0 0/.18)}
+.btn:focus-visible,.copy:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn svg{width:22px;height:22px}
+.note{font-size:14px;color:#d7eefa;margin:12px 0 0}
+.phones{display:flex;gap:clamp(10px,2vw,22px);justify-content:center;align-items:flex-end}
+.ph{flex:0 1 250px;background:#0d1418;border-radius:34px;padding:9px;box-shadow:0 18px 30px rgb(0 30 50/.28)}
+.ph:last-child{margin-bottom:28px}
+.scr{border-radius:26px;overflow:hidden;height:clamp(330px,44vw,440px);display:flex;flex-direction:column;font-size:13px;line-height:1.45}
+.bar{display:flex;justify-content:space-between;padding:8px 18px 4px;font-size:12px;font-weight:700}
+.line{background:#8cabd8;color:#111}
+.line .top{background:#273246;color:#fff;padding:6px 14px 8px;font-weight:700;font-size:13px}
+.line .bar{background:#273246;color:#fff}
+.chat{padding:10px;display:flex;flex-direction:column;gap:8px;flex:1;overflow:hidden}
+.me{align-self:flex-end;background:#86e07a;padding:6px 10px;border-radius:14px 14px 4px 14px}
+.bot{display:flex;gap:6px;align-items:flex-start}
+.av{flex:none;width:26px;height:26px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.av svg{width:20px;height:20px}
+.bub{background:#fff;padding:7px 10px;border-radius:4px 14px 14px 14px;font-size:12px}
+.bub a{color:#1d63c9;word-break:break-all}
+.code{font-size:22px;font-weight:900;letter-spacing:.12em}
+.sc{background:light-dark(#f2f2f7,#1c1c1e);color:light-dark(#111,#f2f2f7)}
+.sc .sheet{margin:auto 10px 14px;background:light-dark(#fff,#2c2c2e);border-radius:16px;padding:16px 14px;text-align:center}
+.sc b{display:block;font-size:14px;margin-bottom:4px}
+.sc .in{margin:12px 0;border-radius:9px;background:light-dark(#eeeef2,#1c1c1e);padding:9px;font-size:20px;font-weight:700;letter-spacing:.16em;text-align:left}
+.sc .in i{display:inline-block;width:2px;height:20px;background:#0a84ff;vertical-align:-3px;margin-left:2px;animation:blink 1s steps(1) infinite}
+.sc .acts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid light-dark(#ddd,#444);margin:0 -14px -16px}
+.sc .acts span{padding:11px 0;color:#0a84ff}.sc .acts span+span{border-left:1px solid light-dark(#ddd,#444);font-weight:700}
+.sc .app{display:flex;align-items:center;gap:8px;justify-content:center;font-weight:700;margin:14px 0 0}
+.pg{width:44px;height:44px}
+@keyframes blink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.sc .in i{animation:none}}
+h2{font-size:28px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:900}
+.sub{color:var(--soft);margin:0 0 24px}
+.prep{background:var(--ice2)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.box h3,.step h3{margin:0 0 4px;font-size:18px}
+.box p,.step p{margin:0;color:var(--soft)}
+kbd{font:inherit;font-weight:700;color:var(--ink);background:var(--ice2);border:1px solid var(--line);border-radius:6px;padding:0 6px;white-space:nowrap}
+.copy{margin-top:10px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.step{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;padding:20px 0;border-top:1px solid var(--line)}
+.step:first-child{border-top:0;padding-top:0}
+.n{width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:900;font-size:22px}
+.step ul{margin:8px 0 0;padding-left:1.2em;color:var(--soft)}
+.step .btn{margin-top:12px;font-size:16px;min-height:46px}
+.line-btn{margin-top:12px;font-size:16px;min-height:46px;background:#06c755}
+.small{font-size:14px;margin-top:8px;color:var(--soft)}
+.fast{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.fast .box h3{display:flex;gap:8px;align-items:center}
+.tag{font-size:13px;font-weight:500;color:var(--soft)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--soft);font-weight:500}
+td:first-child{font-weight:700;width:38%}
+td code{font-size:13px;color:var(--soft);font-weight:400;display:block;overflow-wrap:anywhere}
+.safe{background:var(--ice2)}
+.safe .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.safe p{margin:0 0 10px}
+footer{padding:24px max(5vw,16px);color:var(--soft);font-size:14px;text-align:center}
+@media(max-width:860px){.hero .wrap,.safe .wrap{grid-template-columns:minmax(0,1fr)}.phones{order:2}.hero-text{order:1}}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}.ph{border-radius:26px;padding:6px}.scr{border-radius:21px;height:330px;font-size:12px}.ph:last-child{margin-bottom:16px}.step{grid-template-columns:44px minmax(0,1fr);gap:12px}.n{width:40px;height:40px;font-size:18px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;width:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="pg" viewBox="0 0 40 40">
+    <ellipse cx="20" cy="22" rx="13" ry="15" fill="#0d1418"/>
+    <ellipse cx="20" cy="25" rx="8.5" ry="11" fill="#fff"/>
+    <circle cx="16.5" cy="15" r="1.8" fill="#fff"/><circle cx="23.5" cy="15" r="1.8" fill="#fff"/>
+    <circle cx="16.8" cy="15.3" r=".9" fill="#0d1418"/><circle cx="23.2" cy="15.3" r=".9" fill="#0d1418"/>
+    <path d="M17.5 18.5h5l-2.5 3z" fill="#ff7a2f"/>
+    <path d="M13 36.5h5.5l-2.8-2zM21.5 36.5H27l-2.8-2z" fill="#ff7a2f"/>
+  </symbol>
+</svg>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <h1>用 iPhone 捷徑，三秒記一筆帳</h1>
+      <p class="lead">裝好 Penguin Money 捷徑、加入 LINE 好友，輸入一次 LINE 給你的配對碼，之後按一下就能記帳，記錄直接進你自己的 PenguinMoney 帳本。</p>
+      <a class="btn" id="install" href="https://www.icloud.com/shortcuts/2a13ba5006ac4a05917615579500af8a">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        安裝捷徑
+      </a>
+      <p class="note">請用 iPhone 開啟。建議先把 iOS 更新到最新版。</p>
+    </div>
+    <div class="phones" aria-label="配對示意：LINE 傳來配對碼，在捷徑輸入">
+      <div class="ph"><div class="scr line">
+        <div class="bar"><span>9:41</span><span>5G</span></div>
+        <div class="top">PenguinMoney</div>
+        <div class="chat">
+          <div class="me">iPhone記帳設定</div>
+          <div class="bot"><span class="av"><svg><use href="#pg"/></svg></span>
+            <div class="bub">📱 iPhone 快速記帳設定<br><br>① 安裝捷徑：<br><a>icloud.com/shortcuts/…</a><br>② 執行捷徑<br>③ 貼上下一則的配對碼<br><br>⏰ 配對碼有效至 09:46</div></div>
+          <div class="bot"><span class="av"><svg><use href="#pg"/></svg></span>
+            <div class="bub code">482913</div></div>
+        </div>
+      </div></div>
+      <div class="ph"><div class="scr sc">
+        <div class="bar"><span>9:42</span><span>5G</span></div>
+        <div class="app"><svg class="pg"><use href="#pg"/></svg>Penguin Money</div>
+        <div class="sheet">
+          <b>Penguin Money</b>
+          請到 PenguinMoney LINE 輸入『iPhone記帳設定』取得 6 位數配對碼
+          <div class="in">482913<i></i></div>
+          <div class="acts"><span>取消</span><span>完成</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>四個步驟完成設定</h2>
+    <p class="sub">只需要做一次，大約兩分鐘。照順序做，配對碼才不會過期。</p>
+    <ol class="steps">
+      <li class="step"><span class="n">1</span><div>
+        <h3>安裝捷徑</h3>
+        <p>用 iPhone 點下面的按鈕，在捷徑 App 裡按「加入捷徑」。</p>
+        <a class="btn" href="https://www.icloud.com/shortcuts/2a13ba5006ac4a05917615579500af8a">安裝 Penguin Money 捷徑</a>
+      </div></li>
+      <li class="step"><span class="n">2</span><div>
+        <h3>加入 PenguinMoney LINE 好友</h3>
+        <p>加入後會自動收到兩則訊息：設定步驟，和一組 6 位數配對碼。</p>
+        <a class="btn line-btn" href="https://line.me/R/ti/p/@783ikccq">加入 LINE 好友</a>
+        <p class="small">LINE ID：@783ikccq</p>
+        <ul><li>配對碼 5 分鐘內有效，只能用一次。</li><li>已經是好友、或配對碼過期了：在聊天室輸入 <kbd>iPhone記帳設定</kbd> 再拿一組。</li></ul>
+        <button class="copy" id="copyCmd" type="button">複製「iPhone記帳設定」</button>
+      </div></li>
+      <li class="step"><span class="n">3</span><div>
+        <h3>執行捷徑，貼上配對碼</h3>
+        <p>長按 LINE 裡的配對碼複製，打開捷徑 App 點「Penguin Money」，在「輸入配對碼」貼上，按「完成」。之後再執行都不用輸入配對碼。</p>
+        <ul><li>第一次配對後如果跳出「請先在 LINE 完成記帳設定」，是正常的，做完第 4 步就好。</li></ul>
+      </div></li>
+      <li class="step"><span class="n">4</span><div>
+        <h3>在 LINE 設定帳戶和類別</h3>
+        <p>在聊天室輸入 <kbd>記帳</kbd>，依照指示輸入你的帳戶（例如現金、信用卡）和花費類別。捷徑選單裡的選項就是這些。</p>
+        <ul><li>完成後再執行捷徑：輸入金額 → 內容 → 選帳戶 → 選類別。</li><li>記好會跳出「支出已成功記錄」通知，LINE 也會收到一則記帳確認。</li></ul>
+      </div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>讓記帳更快</h2>
+    <p class="sub">選一個你最常用的方式就好。</p>
+    <div class="fast">
+      <div class="box"><h3>主畫面圖示</h3><p>在捷徑 App 長按「Penguin Money」→「分享」→「加入主畫面」。</p></div>
+      <div class="box"><h3>叫 Siri</h3><p>直接說「嘿 Siri，Penguin Money」。</p></div>
+      <div class="box"><h3>點兩下手機背面</h3><p>設定 → 輔助使用 → 觸控 → 背面輕點 → 點兩下 → 選「Penguin Money」。</p></div>
+      <div class="box"><h3>動作按鈕 <span class="tag">iPhone 15 Pro 以後</span></h3><p>設定 → 動作按鈕 → 捷徑 → 選「Penguin Money」。</p></div>
+      <div class="box"><h3>Apple Watch</h3><p>捷徑已開啟手錶支援，在手錶的「捷徑」App 就找得到。</p></div>
+      <div class="box"><h3>旅行中也能用</h3><p>在 LINE 開始旅程後，捷徑會自動改記到旅程，選單換成旅程的付款方式，金額用當地幣別輸入。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>跳出這些訊息時</h2>
+    <p class="sub">通知裡如果有英文代碼，對照第二行找處理方式。</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>你看到的訊息</th><th>怎麼處理</th></tr></thead>
+        <tbody>
+          <tr><td>配對失敗<code>PAIRING_CODE_EXPIRED</code></td><td>配對碼過期了。回 LINE 再輸入一次「iPhone記帳設定」，用新的配對碼。</td></tr>
+          <tr><td>配對失敗<code>PAIRING_CODE_USED</code></td><td>這組配對碼已經用過，請重新取得。</td></tr>
+          <tr><td>配對失敗<code>PAIRING_CODE_INVALID</code></td><td>配對碼打錯了，確認是 6 位數字，再執行一次捷徑。</td></tr>
+          <tr><td>配對失敗<code>PAIRING_TOO_MANY_ATTEMPTS</code></td><td>短時間內錯太多次，等 10 分鐘再試。</td></tr>
+          <tr><td>配對已失效，請重新執行捷徑配對</td><td>通常是在另一台裝置配對過（一個帳號只能有一台裝置）。再執行一次捷徑，輸入新的配對碼。</td></tr>
+          <tr><td>請先在 LINE 完成記帳設定</td><td>到 LINE 輸入「記帳」，完成帳戶和類別設定。</td></tr>
+          <tr><td>無法連線到 PenguinMoney</td><td>檢查網路，稍等一下再試。</td></tr>
+          <tr><td>記帳失敗<code>INVALID_ACCOUNT／INVALID_CATEGORY</code></td><td>帳戶或類別在 LINE 改過了，再執行一次捷徑，從新的選單選。</td></tr>
+          <tr><td>記帳失敗<code>INVALID_AMOUNT</code></td><td>金額要大於 0。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band safe">
+  <div class="wrap">
+    <div>
+      <h2>你的資料在哪裡</h2>
+      <p>捷徑本身不含任何人的帳號資料，所以可以放心轉傳給其他朋友。</p>
+      <p>配對成功後，你的專屬金鑰會存在你自己的 iCloud 雲碟：「檔案」App → iCloud 雲碟 → 捷徑 → PenguinMoney → token.txt。</p>
+    </div>
+    <div>
+      <h2>請不要</h2>
+      <p>把 token.txt 傳給別人，拿到它的人可以記帳到你的帳本（但看不到也刪不掉你的紀錄）。</p>
+      <p>手機遺失、檔案外流，或在 LINE 收到不是你記的「iPhone 捷徑記帳」確認時，在 LINE 輸入 <kbd>停用iPhone捷徑</kbd>，捷徑會立刻失效，帳本資料不受影響。要再使用時，輸入「iPhone記帳設定」重新配對。</p>
+      <p>換新手機時，直接在新手機重新配對即可，舊手機會自動失效。</p>
+    </div>
+  </div>
+</section>
+
+<footer>Penguin Money · iPhone 捷徑設定說明</footer>
+
+<script>
+{
+  const btn = document.getElementById('copyCmd');
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('iPhone記帳設定');
+      btn.textContent = '已複製，貼到 LINE 聊天室';
+    } catch (e) {
+      btn.textContent = '請手動輸入：iPhone記帳設定';
+    }
+    setTimeout(() => { btn.textContent = '複製「iPhone記帳設定」'; }, 2500);
+  });
+}
+</script>
+</body>
+</html>
