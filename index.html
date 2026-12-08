@@ -277,8 +277,11 @@
     .edit-row:last-child { border-bottom: 0; }
     .edit-info { flex: 1; min-width: 0; }
     .edit-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
-    .edit-spent { font-size: 12px; color: var(--muted); margin: 3px 0 0 18px; }
-    .edit-spent.over { color: var(--danger); }
+    .edit-spent { font-size: 12px; color: var(--muted); margin: 3px 0 0 18px; line-height: 1.45; }
+    /* 「已花」與「剩 / 超支」固定各一行，數字不會被拆開（2026-12-08.3） */
+    .edit-spent span { display: block; white-space: nowrap; }
+    .edit-spent .left { color: var(--brand-2); }
+    .edit-spent.over .left { color: var(--danger); }
 
     .save-bar {
       position: sticky; bottom: 0; z-index: 5;
@@ -483,7 +486,7 @@
     const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
     // 網頁版本：頁尾會顯示，用來確認 LINE 載入的是不是最新頁面
-    const PAGE_VERSION = "2026-12-08.2";
+    const PAGE_VERSION = "2026-12-08.3";
 
     let idToken = null;
     let allRecords = [];
@@ -1396,7 +1399,10 @@
         plus.disabled = budgetSaving;
 
         const spentEl = row.querySelector(".edit-spent");
-        spentEl.textContent = `已花 ${money(used)}` + (used > amount ? `・超支 ${money(used - amount)}` : `・剩 ${money(amount - used)}`);
+        spentEl.replaceChildren(
+          el("span", "", `已花 ${money(used)}`),
+          el("span", "left", used > amount ? `超支 ${money(used - amount)}` : `剩 ${money(amount - used)}`)
+        );
         spentEl.classList.toggle("over", used > amount);
       });
 
