@@ -191,8 +191,27 @@
     .day-title { font-size: 13px; font-weight: 750; color: var(--brand-2); }
     .day-total { font-size: 12px; color: var(--muted); }
 
-    .record { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border); }
-    .day .record:last-child { border-bottom: 0; padding-bottom: 2px; }
+    /* 左滑刪除：.swipe 裡面紅色刪除鈕墊底，.record 蓋在上面左右滑 */
+    .swipe { position: relative; overflow: hidden; border-bottom: 1px solid var(--border); }
+    .day .swipe:last-child { border-bottom: 0; }
+    .day .swipe:last-child .record { padding-bottom: 2px; }
+    .swipe-delete {
+      position: absolute; top: 0; right: 0; bottom: 0; width: 84px;
+      border: 0; background: var(--danger); color: #fff;
+      font: inherit; font-size: 14px; font-weight: 750; cursor: pointer;
+      visibility: hidden;
+    }
+    .swipe.revealed .swipe-delete { visibility: visible; }
+    .swipe-delete:disabled { opacity: .7; }
+    .swipe.removing { transition: max-height .25s ease, opacity .25s ease; opacity: 0; }
+
+    .record {
+      display: flex; align-items: center; gap: 12px; padding: 13px 0;
+      position: relative; background: var(--surface);
+      transition: transform .2s ease;
+      touch-action: pan-y; user-select: none; -webkit-user-select: none;
+    }
+    .record.dragging { transition: none; }
     .record-icon {
       width: 42px; height: 42px; flex-shrink: 0;
       display: grid; place-items: center;
@@ -206,6 +225,9 @@
       background: var(--surface-2); border-radius: 8px; padding: 2px 8px;
     }
     .amount { color: var(--danger); font-weight: 750; font-size: 15px; white-space: nowrap; }
+    .amount.refund { color: var(--brand-2); }
+    .amount.zero { color: var(--muted); }
+    .swipe-hint { font-size: 12px; color: var(--muted); text-align: center; margin-top: 12px; }
 
     /* ---------- 分頁 ---------- */
     .tabs {
@@ -441,6 +463,7 @@
           <div class="skeleton sk-row"></div>
         </div>
         <div id="expenseList"></div>
+        <div class="swipe-hint" id="swipeHint" hidden>👈 紀錄往左滑可以刪除</div>
         <div id="emptyState" class="notice" hidden><span class="emoji">🧾</span>沒有符合條件的支出紀錄</div>
       </section>
       </div>
@@ -460,7 +483,7 @@
     const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
     // 網頁版本：頁尾會顯示，用來確認 LINE 載入的是不是最新頁面
-    const PAGE_VERSION = "2026-12-01.1";
+    const PAGE_VERSION = "2026-12-08.1";
 
     let idToken = null;
     let allRecords = [];
@@ -469,7 +492,11 @@
     let requestSeq = 0;
 
     const $ = id => document.getElementById(id);
-    const money = value => "$" + Number(value || 0).toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+    // 負數顯示成「-$50」而不是「$-50」（退款可以讓總額變負）
+    const money = value => {
+      const amount = Number(value || 0);
+      return (amount < 0 ? "-$" : "$") + Math.abs(amount).toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+    };
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -564,6 +591,10 @@
       return callApi({ action: "liff_budget_update", year: year, month: month, total: total, categories: categories }, "儲存預算失敗");
     }
 
+    function callDeleteApi(item) {
+      return callApi({ action: "liff_expense_delete", id: item.id, createdAt: item.createdAt }, "刪除失敗");
+    }
+
     async function callApi(payload, failText) {
       idToken = liff.getIDToken();
 
@@ -589,7 +620,9 @@
         const message = (result && result.error) || `${failText}。`;
         // 依後端錯誤碼判斷（v2.23.2 起），不比對訊息文字
         if (result && result.code === "AUTH_FAILED") reauthenticate();
-        throw new Error(message);
+        const error = new Error(message);
+        error.code = result && result.code;
+        throw error;
       }
 
       return result.data;
@@ -985,6 +1018,7 @@
 
         const row = el("div", "record");
         row.append(el("div", "record-icon", iconForCategory(item.category)));
+        const wrap = el("div", "swipe");
 
         const info = el("div", "record-info");
         info.append(el("div", "record-name", item.name || "未命名支出"));
@@ -994,9 +1028,167 @@
         if (item.account) meta.append(el("span", "tag", item.account));
         info.append(meta);
 
-        row.append(info, el("div", "amount", "-" + money(item.amount)));
-        dayBox.append(row);
+        row.append(info, amountNode(item.amount));
+
+        // 舊版後端沒有回傳 id → 不能刪除，只顯示
+        if (item.id) {
+          const delBtn = el("button", "swipe-delete", "刪除");
+          delBtn.type = "button";
+          delBtn.addEventListener("click", () => deleteRecord(item, wrap, delBtn));
+          wrap.append(delBtn);
+          bindSwipe(wrap, row);
+        }
+
+        wrap.append(row);
+        dayBox.append(wrap);
       });
+
+      $("swipeHint").hidden = !filtered.some(item => item.id);
+    }
+
+    // 支出 -$120（紅）、退款 +$50（綠）、$0（灰）
+    function amountNode(value) {
+      const amount = Number(value || 0);
+      if (amount < 0) return el("div", "amount refund", "+" + money(-amount));
+      if (amount === 0) return el("div", "amount zero", money(0));
+      return el("div", "amount", "-" + money(amount));
+    }
+
+    // ---------- 左滑刪除 ----------
+    const SWIPE_WIDTH = 84;
+    let openSwipe = null;
+
+    function setSwipeOpen(wrap, open) {
+      const row = wrap.querySelector(".record");
+      row.style.transform = open ? `translateX(-${SWIPE_WIDTH}px)` : "";
+      wrap.classList.toggle("open", open);
+      if (open) {
+        if (openSwipe && openSwipe !== wrap) setSwipeOpen(openSwipe, false);
+        openSwipe = wrap;
+        wrap.classList.add("revealed");
+      } else {
+        if (openSwipe === wrap) openSwipe = null;
+        // 收回動畫結束才藏起刪除鈕（避免透出紅邊）
+        setTimeout(() => { if (!wrap.classList.contains("open") && !row.classList.contains("dragging")) wrap.classList.remove("revealed"); }, 220);
+      }
+    }
+
+    function bindSwipe(wrap, row) {
+      let pointerId = null, startX = 0, startY = 0, base = 0, deltaX = 0, decided = false, dragging = false;
+
+      row.addEventListener("pointerdown", event => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        pointerId = event.pointerId;
+        startX = event.clientX;
+        startY = event.clientY;
+        base = wrap.classList.contains("open") ? -SWIPE_WIDTH : 0;
+        deltaX = 0;
+        decided = false;
+        dragging = false;
+      });
+
+      row.addEventListener("pointermove", event => {
+        if (event.pointerId !== pointerId) return;
+        const moveX = event.clientX - startX;
+        const moveY = event.clientY - startY;
+
+        if (!decided) {
+          if (Math.abs(moveX) < 8 && Math.abs(moveY) < 8) return;
+          decided = true;
+          dragging = Math.abs(moveX) > Math.abs(moveY);
+          if (!dragging) { pointerId = null; return; } // 上下捲動交給瀏覽器
+          row.setPointerCapture(pointerId);
+          row.classList.add("dragging");
+          wrap.classList.add("revealed");
+          if (openSwipe && openSwipe !== wrap) setSwipeOpen(openSwipe, false);
+        }
+
+        deltaX = moveX;
+        const x = Math.min(0, Math.max(-SWIPE_WIDTH * 1.25, base + deltaX));
+        row.style.transform = `translateX(${x}px)`;
+      });
+
+      const finish = event => {
+        if (event.pointerId !== pointerId) return;
+        pointerId = null;
+
+        if (!dragging) {
+          // 點一下已打開的那筆 → 收回
+          if (!decided && wrap.classList.contains("open")) setSwipeOpen(wrap, false);
+          return;
+        }
+
+        dragging = false;
+        row.classList.remove("dragging");
+        setSwipeOpen(wrap, base + deltaX < -SWIPE_WIDTH / 2);
+      };
+
+      row.addEventListener("pointerup", finish);
+      row.addEventListener("pointercancel", finish);
+    }
+
+    // 點其他地方 → 收回已打開的那筆
+    document.addEventListener("pointerdown", event => {
+      if (openSwipe && !openSwipe.contains(event.target)) setSwipeOpen(openSwipe, false);
+    });
+
+    async function deleteRecord(item, wrap, button) {
+      const label = `${item.name || "未命名支出"} ${money(item.amount)}`;
+
+      if (!confirm(`確定要刪除「${label}」嗎？\n刪除後無法復原。`)) {
+        setSwipeOpen(wrap, false);
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "刪除中…";
+
+      try {
+        const result = await callDeleteApi(item);
+        removeRecordLocally(item, wrap);
+        showStatus(result && result.summaryOk === false
+          ? `已刪除「${label}」，但預算統計沒有跟著扣回，LINE 的今日／本月預算可能多算這筆。請通知管理者。`
+          : `🗑️ 已刪除「${label}」`, result && result.summaryOk === false);
+      } catch (error) {
+        // 已經被刪掉（例如在 LINE 按了「刪除這筆」）→ 畫面上也拿掉
+        if (error.code === "NOT_FOUND") {
+          removeRecordLocally(item, wrap);
+          showStatus(error.message);
+          return;
+        }
+        console.error("[LIFF] 刪除失敗", error);
+        if (reauthing) return;
+        showStatus(error.message || "刪除失敗，請稍後再試。", true);
+        button.disabled = false;
+        button.textContent = "刪除";
+        setSwipeOpen(wrap, false);
+      }
+    }
+
+    // 刪除成功：從目前資料拿掉，重算總額 / 預算 / 分類，不重新讀取整個月份
+    function removeRecordLocally(item, wrap) {
+      if (!allRecords.includes(item)) return; // 已經切換到別的月份
+
+      allRecords = allRecords.filter(record => record !== item);
+      currentData.records = allRecords;
+      currentData.total = Number(currentData.total || 0) - Number(item.amount || 0);
+      currentData.recordCount = allRecords.length;
+      if (openSwipe === wrap) openSwipe = null;
+
+      wrap.style.maxHeight = wrap.offsetHeight + "px";
+      requestAnimationFrame(() => {
+        wrap.classList.add("removing");
+        wrap.style.maxHeight = "0px";
+      });
+
+      setTimeout(() => {
+        renderHero();
+        computeCategoryColors(spentByCategory());
+        renderBudget();
+        renderBreakdown();
+        rebuildFilters();
+        renderRecords();
+      }, 260);
     }
 
     // ---------- 分頁 ----------
