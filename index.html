@@ -483,7 +483,7 @@
     const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
     // 網頁版本：頁尾會顯示，用來確認 LINE 載入的是不是最新頁面
-    const PAGE_VERSION = "2026-12-08.1";
+    const PAGE_VERSION = "2026-12-08.2";
 
     let idToken = null;
     let allRecords = [];
@@ -628,14 +628,79 @@
       return result.data;
     }
 
+    // ---------- 月份資料快取（2026-12-08.2）----------
+    // 先顯示上次讀到的資料（localStorage），同時向後端讀最新的，回來後再更新畫面。
+    // 依 LINE 使用者分開存（同一支手機換帳號不會看到別人的資料），最多留 MONTH_CACHE_MAX 個月、7 天。
+    const MONTH_CACHE_PREFIX = "pm_month_v1_";
+    const MONTH_CACHE_MAX = 3;
+    const MONTH_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+    function monthCacheKey(year, month) {
+      let sub = "";
+      try { sub = (liff.getDecodedIDToken() || {}).sub || ""; } catch (error) { /* 取不到就不快取 */ }
+      return sub ? `${MONTH_CACHE_PREFIX}${sub}_${year}-${month}` : "";
+    }
+
+    function readMonthCache(year, month) {
+      const key = monthCacheKey(year, month);
+      if (!key) return null;
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || "null");
+        if (!saved || Date.now() - saved.at > MONTH_CACHE_TTL_MS) return null;
+        return saved.data;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function writeMonthCache(data) {
+      if (!data) return;
+      const key = monthCacheKey(data.year, data.month);
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: data }));
+
+        // 只留最近用過的幾個月
+        const keys = Object.keys(localStorage).filter(item => item.startsWith(MONTH_CACHE_PREFIX));
+        keys
+          .map(item => ({ key: item, at: (JSON.parse(localStorage.getItem(item) || "{}") || {}).at || 0 }))
+          .sort((a, b) => b.at - a.at)
+          .slice(MONTH_CACHE_MAX)
+          .forEach(item => localStorage.removeItem(item.key));
+      } catch (error) {
+        // 容量滿了或無法使用 localStorage：不快取
+      }
+    }
+
+    // 把一個月份的資料畫到畫面上（keepBudgetDraft：使用者正在調整預算時不要蓋掉）
+    function renderMonth(result, keepBudgetDraft) {
+      currentData = result;
+      allRecords = Array.isArray(result.records) ? result.records : [];
+      renderHero();
+      renderFoot();
+      computeCategoryColors(spentByCategory());
+      renderBudget();
+      renderBreakdown();
+      rebuildFilters();
+      renderRecords();
+      if (!keepBudgetDraft) resetBudgetDraft();
+    }
+
     async function loadMonth() {
       const seq = ++requestSeq;
+      const cached = readMonthCache(selected.year, selected.month);
       updateMonthNav();
-      document.body.classList.add("loading");
-      $("skeleton").hidden = false;
-      $("expenseList").replaceChildren();
       $("emptyState").hidden = true;
-      showStatus("正在讀取這個月的支出紀錄…");
+
+      if (cached) {
+        renderMonth(cached, false);
+        showStatus("已顯示上次的資料，正在更新…");
+      } else {
+        document.body.classList.add("loading");
+        $("skeleton").hidden = false;
+        $("expenseList").replaceChildren();
+        showStatus("正在讀取這個月的支出紀錄…");
+      }
 
       try {
         const result = await callMonthApi(selected.year, selected.month);
@@ -643,22 +708,21 @@
         // 快速連點切換月份時，只採用最後一次請求的結果
         if (seq !== requestSeq) return;
 
-        currentData = result;
-        allRecords = Array.isArray(result.records) ? result.records : [];
-        renderHero();
-        renderFoot();
-        computeCategoryColors(spentByCategory());
-        renderBudget();
-        renderBreakdown();
-        rebuildFilters();
-        renderRecords();
-        resetBudgetDraft();
+        writeMonthCache(result);
+        renderMonth(result, cached && isBudgetDirty());
         showStatus("");
       } catch (error) {
         if (seq !== requestSeq) return;
 
         console.error("[LIFF] 載入月份失敗", error);
         if (reauthing) return;
+
+        // 已經顯示快取資料：保留畫面，只提示沒更新到
+        if (cached) {
+          showStatus(`目前顯示的是上次的資料（${error.message || "更新失敗"}）`, true, loadMonth);
+          return;
+        }
+
         showStatus(error.message || "讀取失敗，請稍後再試。", true, loadMonth);
 
         // 清掉上一個月的資料，避免標題是新月份、數字卻是舊月份
@@ -1173,6 +1237,7 @@
       currentData.records = allRecords;
       currentData.total = Number(currentData.total || 0) - Number(item.amount || 0);
       currentData.recordCount = allRecords.length;
+      writeMonthCache(currentData);
       if (openSwipe === wrap) openSwipe = null;
 
       wrap.style.maxHeight = wrap.offsetHeight + "px";
@@ -1413,6 +1478,7 @@
 
         if (currentData && currentData.year === result.year && currentData.month === result.month) {
           currentData.budget = result.budget;
+          writeMonthCache(currentData);
           computeCategoryColors(spentByCategory());
           renderBudget();
           renderFoot();
