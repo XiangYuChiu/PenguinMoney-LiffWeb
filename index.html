@@ -158,6 +158,26 @@
     .bud-pct.over { color: var(--danger); font-weight: 700; }
 
     /* ---------- 支出走勢（累計曲線）---------- */
+    .trend-set-btn {
+      border: 0; border-radius: 10px; padding: 6px 10px; cursor: pointer;
+      background: var(--surface-2); color: var(--brand-2); font: inherit; font-size: 12px; font-weight: 700;
+    }
+    .trend-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 10px; font-size: 12px; color: var(--muted); }
+    .trend-scope .chip { background: var(--brand-soft); color: var(--brand-2); border-radius: 8px; padding: 2px 8px; font-weight: 700; }
+    .trend-settings { margin: 0 0 14px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+    .trend-settings-title { font-size: 13px; font-weight: 750; }
+    .trend-settings-hint { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .trend-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .trend-option {
+      border: 1.5px solid var(--border); border-radius: 999px; padding: 7px 12px; cursor: pointer;
+      background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 650;
+    }
+    .trend-option.on { border-color: var(--brand-2); background: var(--brand-soft); color: var(--brand-2); }
+    .trend-option.on::before { content: "✓ "; }
+    .trend-settings-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .trend-settings-actions button { flex: 1; min-height: 40px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 750; cursor: pointer; }
+    .trend-settings-actions .btn-ghost { box-shadow: none; }
+    .trend-settings-actions button:disabled { opacity: .5; cursor: default; }
     .trend-verdict { font-size: 15px; font-weight: 750; line-height: 1.45; color: var(--brand-2); }
     .trend-verdict.over { color: var(--danger); }
     .trend-sub { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
@@ -445,13 +465,24 @@
       <section class="card" id="trendCard" hidden>
         <div class="section-head">
           <h2 class="section-title">支出走勢</h2>
-          <span class="section-note">點圖可看單日</span>
+          <button class="trend-set-btn" id="trendSetBtn" type="button" hidden>⚙️ 追蹤類別</button>
+        </div>
+        <div class="trend-scope" id="trendScope"></div>
+        <div class="trend-settings" id="trendSettings" hidden>
+          <div class="trend-settings-title">選擇要追蹤的類別</div>
+          <div class="trend-settings-hint">走勢圖、預算線、上月同期只計算勾選的類別；都不勾就看全部支出。</div>
+          <div class="trend-options" id="trendOptions"></div>
+          <div class="trend-settings-actions">
+            <button class="btn-ghost" id="trendSetCancel" type="button">取消</button>
+            <button class="btn-primary" id="trendSetSave" type="button">儲存</button>
+          </div>
         </div>
         <div class="trend-verdict" id="trendVerdict"></div>
         <div class="trend-sub" id="trendSub"></div>
         <div class="trend-chart" id="trendChart"></div>
         <div class="trend-key" id="trendKey"></div>
         <div class="trend-point" id="trendPoint"></div>
+        <div class="section-note" style="margin-top: 8px; text-align: center;">點圖可看單日，並篩選下方紀錄</div>
       </section>
 
       <section class="card" id="noBudgetCard" hidden>
@@ -527,7 +558,7 @@
     const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
     // 網頁版本：頁尾會顯示，用來確認 LINE 載入的是不是最新頁面
-    const PAGE_VERSION = "2026-12-10.1";
+    const PAGE_VERSION = "2026-12-10.2";
 
     let idToken = null;
     let allRecords = [];
@@ -717,8 +748,11 @@
     }
 
     // 把一個月份的資料畫到畫面上（keepBudgetDraft：使用者正在調整預算時不要蓋掉）
-    function renderMonth(result, keepBudgetDraft) {
+    function renderMonth(result, keepBudgetDraft, fromCache) {
       currentData = result;
+      // 追蹤類別是使用者層級設定：以後端最新回傳為準；快取資料只在還沒拿到後端值時使用
+      if (Array.isArray(result.trendCategories) && (!fromCache || trendCategories === null)) trendCategories = result.trendCategories.slice();
+      if (!fromCache) trendSettingSupported = Array.isArray(result.trendCategories);
       allRecords = Array.isArray(result.records) ? result.records : [];
       renderHero();
       renderFoot();
@@ -728,6 +762,7 @@
       rebuildFilters();
       renderRecords();
       renderTrend();
+      if (!fromCache) scrollToTrendOnce();
       loadPrevMonthForTrend(Number(result.year), Number(result.month));
       if (!keepBudgetDraft) resetBudgetDraft();
     }
@@ -740,7 +775,7 @@
       $("emptyState").hidden = true;
 
       if (cached) {
-        renderMonth(cached, false);
+        renderMonth(cached, false, true);
         showStatus("已顯示上次的資料，正在更新…");
       } else {
         document.body.classList.add("loading");
@@ -1114,6 +1149,40 @@
       return Math.round(value).toLocaleString("zh-TW");
     }
 
+    // ---------- 追蹤類別（v2.30.0，每個使用者自己設定，存在後端）----------
+    let trendCategories = null;        // null = 還不知道；[] = 沒設定（看全部支出）
+    let trendSettingSupported = true;  // 後端太舊（沒回傳 trendCategories）就不顯示設定按鈕
+    let trendDraft = [];
+    let trendSaving = false;
+    let trendScrolled = false;
+
+    function trackedCategories() {
+      return Array.isArray(trendCategories) ? trendCategories : [];
+    }
+
+    // 只留追蹤類別的紀錄；沒設定就全部
+    function trendRecordsOf(records) {
+      const tracked = trackedCategories();
+      return tracked.length ? records.filter(item => tracked.includes(normalizeCategory(item.category))) : records;
+    }
+
+    // 追蹤類別的預算加總；有設定預算的類別才算，都沒設定回傳 0（不畫預算線）
+    function trendBudgetOf(budget) {
+      if (!budget) return { amount: 0, missing: [] };
+      const tracked = trackedCategories();
+      if (!tracked.length) return { amount: Number(budget.total) || 0, missing: [] };
+
+      const categories = budget.categories || {};
+      let amount = 0;
+      const missing = [];
+      tracked.forEach(name => {
+        const limit = Object.prototype.hasOwnProperty.call(categories, name) ? Number(categories[name]) : NaN;
+        if (Number.isFinite(limit) && limit >= 0) amount += limit;
+        else missing.push(name);
+      });
+      return { amount: missing.length === tracked.length ? 0 : amount, missing };
+    }
+
     function computeTrend() {
       if (!currentData) return null;
 
@@ -1122,35 +1191,56 @@
       const days = new Date(year, month, 0).getDate();
       const isNow = isCurrentMonth({ year, month });
       const today = isNow ? Math.min(new Date().getDate(), days) : days;
-      const actual = cumulativeByDay(allRecords, year, month);
+      const records = trendRecordsOf(allRecords);
+      const actual = cumulativeByDay(records, year, month);
       const spent = actual[today];
-      const budget = currentData.budget ? Number(currentData.budget.total) || 0 : 0;
+      const budgetInfo = trendBudgetOf(currentData.budget);
+      const budget = budgetInfo.amount;
 
       // 預估：目前累計 ÷ 已過天數 × 整月天數（過去月份就是實際總額）
       const forecast = isNow && today < days ? spent / today * days : spent;
 
+      // 上個月有任何紀錄才畫上月線（追蹤類別上月沒花也畫成 0）
       const prevYm = previousYm(year, month);
       const prevData = prevTrendData.get(ymKey(prevYm.year, prevYm.month));
-      const prevRecords = prevData && Array.isArray(prevData.records) ? prevData.records : [];
-      const prev = prevRecords.length ? cumulativeByDay(prevRecords, prevYm.year, prevYm.month) : null;
+      const prevAll = prevData && Array.isArray(prevData.records) ? prevData.records : [];
+      const prev = prevAll.length ? cumulativeByDay(trendRecordsOf(prevAll), prevYm.year, prevYm.month) : null;
 
-      return { year, month, days, isNow, today, actual, spent, budget, forecast, prev, prevMonth: prevYm.month };
+      return { year, month, days, isNow, today, actual, spent, budget, budgetMissing: budgetInfo.missing, forecast, prev, prevMonth: prevYm.month, recordCount: records.length };
     }
 
     function renderTrend() {
       const card = $("trendCard");
       const trend = computeTrend();
 
-      if (!trend || (allRecords.length === 0 && !trend.budget && !trend.prev)) {
+      if (!trend || (allRecords.length === 0 && !trend.budget && !trend.prev && !trackedCategories().length)) {
         card.hidden = true;
         return;
       }
       card.hidden = false;
 
+      renderTrendScope(trend);
       renderTrendVerdict(trend);
       renderTrendChart(trend);
       renderTrendKey(trend);
       renderTrendPoint(trend);
+    }
+
+    // 目前看的範圍：追蹤類別 chips，或「全部支出」
+    function renderTrendScope(trend) {
+      const scope = $("trendScope");
+      const tracked = trackedCategories();
+      scope.replaceChildren();
+      $("trendSetBtn").hidden = !trendSettingSupported;
+
+      if (!tracked.length) {
+        scope.append(document.createTextNode(trendSettingSupported ? "目前看全部支出，可點「追蹤類別」只看特定類別" : "全部支出"));
+        return;
+      }
+      scope.append(document.createTextNode("追蹤"));
+      tracked.forEach(name => scope.append(el("span", "chip", name)));
+      if (trend.budgetMissing.length && trend.budget > 0)
+        scope.append(document.createTextNode(`（${trend.budgetMissing.join("、")} 沒有預算，不算進預算線）`));
     }
 
     // 結論：月底會不會超出預算（沒有預算就跟上個月比）
@@ -1158,25 +1248,27 @@
       const { isNow, today, days, spent, budget, forecast, prev } = trend;
       const verdict = $("trendVerdict");
       const prevTotal = prev ? prev[prev.length - 1] : null;
+      const tracked = trackedCategories();
+      const budgetName = tracked.length ? "類別預算" : "預算";
       let text = "";
       let over = false;
 
       if (isNow) {
         if (budget > 0 && spent > budget) {
-          text = `⚠️ 已超出預算 ${money(spent - budget)}`;
+          text = `⚠️ 已超出${budgetName} ${money(spent - budget)}`;
           over = true;
         } else if (budget > 0 && forecast > budget) {
-          text = `⚠️ 照目前速度，月底約 ${money(Math.round(forecast))}，會超出預算 ${money(Math.round(forecast - budget))}`;
+          text = `⚠️ 照目前速度，月底約 ${money(Math.round(forecast))}，會超出${budgetName} ${money(Math.round(forecast - budget))}`;
           over = true;
         } else if (budget > 0) {
-          text = `✅ 照目前速度，月底約 ${money(Math.round(forecast))}，在預算內（還有 ${money(Math.round(budget - forecast))} 空間）`;
+          text = `✅ 照目前速度，月底約 ${money(Math.round(forecast))}，在${budgetName}內（還有 ${money(Math.round(budget - forecast))} 空間）`;
         } else {
           text = `照目前速度，月底約 ${money(Math.round(forecast))}`;
           if (prevTotal !== null) text += `，比上月${forecast > prevTotal ? "多" : "少"} ${money(Math.round(Math.abs(forecast - prevTotal)))}`;
         }
       } else if (budget > 0) {
         over = spent > budget;
-        text = over ? `⚠️ 當月共 ${money(spent)}，超出預算 ${money(spent - budget)}` : `✅ 當月共 ${money(spent)}，在預算內（剩 ${money(budget - spent)}）`;
+        text = over ? `⚠️ 當月共 ${money(spent)}，超出${budgetName} ${money(spent - budget)}` : `✅ 當月共 ${money(spent)}，在${budgetName}內（剩 ${money(budget - spent)}）`;
       } else {
         text = `當月共 ${money(spent)}`;
         if (prevTotal !== null) text += `，比上月${spent > prevTotal ? "多" : "少"} ${money(Math.abs(spent - prevTotal))}`;
@@ -1189,6 +1281,94 @@
       if (isNow && budget > 0) notes.push(`依預算進度，今天累計應在 ${money(Math.round(budget * today / days))} 以內`);
       if (isNow && today < days) notes.push(today < 5 ? "月初資料少，預估僅供參考" : "預估以目前每日平均推算");
       $("trendSub").textContent = notes.join("｜");
+    }
+
+    // ---------- 追蹤類別設定 ----------
+    // 可選的類別：本月預算分類 + 本月 / 上月有花費的分類 + 已追蹤的
+    function trendCandidateCategories() {
+      const names = new Set(trackedCategories());
+      const budget = currentData && currentData.budget;
+      Object.keys((budget && budget.categories) || {}).forEach(name => names.add(name));
+      allRecords.forEach(item => names.add(normalizeCategory(item.category)));
+      if (currentData) {
+        const prevYm = previousYm(Number(currentData.year), Number(currentData.month));
+        const prevData = prevTrendData.get(ymKey(prevYm.year, prevYm.month));
+        ((prevData && prevData.records) || []).forEach(item => names.add(normalizeCategory(item.category)));
+      }
+      const totals = spentByCategory();
+      return [...names].sort((a, b) => (totals[b] || 0) - (totals[a] || 0));
+    }
+
+    function openTrendSettings() {
+      trendDraft = trackedCategories().slice();
+      renderTrendOptions();
+      $("trendSettings").hidden = false;
+    }
+
+    function closeTrendSettings() {
+      if (trendSaving) return;
+      $("trendSettings").hidden = true;
+    }
+
+    function renderTrendOptions() {
+      const box = $("trendOptions");
+      box.replaceChildren();
+      const names = trendCandidateCategories();
+
+      if (!names.length) box.append(el("div", "trend-settings-hint", "這個月還沒有任何類別，記一筆帳或建立預算後就能選。"));
+      names.forEach(name => {
+        const button = el("button", "trend-option" + (trendDraft.includes(name) ? " on" : ""), name);
+        button.type = "button";
+        button.disabled = trendSaving;
+        button.addEventListener("click", () => {
+          trendDraft = trendDraft.includes(name) ? trendDraft.filter(item => item !== name) : trendDraft.concat(name);
+          renderTrendOptions();
+        });
+        box.append(button);
+      });
+
+      const unchanged = trendDraft.length === trackedCategories().length && trendDraft.every(name => trackedCategories().includes(name));
+      $("trendSetSave").disabled = trendSaving || unchanged;
+      $("trendSetSave").textContent = trendSaving ? "儲存中…" : "儲存";
+      $("trendSetCancel").disabled = trendSaving;
+    }
+
+    async function saveTrendSettings() {
+      if (trendSaving) return;
+      trendSaving = true;
+      renderTrendOptions();
+
+      try {
+        const result = await callApi({ action: "liff_trend_update", categories: trendDraft }, "儲存追蹤類別失敗");
+        trendCategories = Array.isArray(result.trendCategories) ? result.trendCategories : trendDraft.slice();
+        if (currentData) {
+          currentData.trendCategories = trendCategories.slice();
+          writeMonthCache(currentData);
+        }
+        trendSaving = false;
+        $("trendSettings").hidden = true;
+        trendCursorDay = null;
+        renderTrend();
+        showStatus(trendCategories.length ? `✅ 走勢改為追蹤：${trendCategories.join("、")}` : "✅ 走勢改為顯示全部支出");
+        clearTimeout(statusHideTimer);
+        statusHideTimer = setTimeout(() => { if ($("status").textContent.startsWith("✅ 走勢")) showStatus(""); }, 2500);
+      } catch (error) {
+        console.error("[LIFF] 儲存追蹤類別失敗", error);
+        if (reauthing) return;
+        showStatus(error.message || "儲存追蹤類別失敗，請稍後再試。", true);
+      } finally {
+        trendSaving = false;
+        if (!$("trendSettings").hidden) renderTrendOptions();
+      }
+    }
+
+    // LINE「看完整趨勢」按鈕開啟時（?view=trend）捲到走勢卡，只捲一次
+    function scrollToTrendOnce() {
+      if (trendScrolled || new URLSearchParams(location.search).get("view") !== "trend") return;
+      trendScrolled = true;
+      requestAnimationFrame(() => {
+        if (!$("trendCard").hidden) $("trendCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
     }
 
     function renderTrendChart(trend) {
@@ -1892,6 +2072,9 @@
       $("dateFilter").addEventListener("change", renderRecords);
       $("clearFilters").addEventListener("click", () => { resetFilters(); renderRecords(); });
       $("trendChart").addEventListener("click", onTrendClick);
+      $("trendSetBtn").addEventListener("click", () => { if ($("trendSettings").hidden) openTrendSettings(); else closeTrendSettings(); });
+      $("trendSetCancel").addEventListener("click", closeTrendSettings);
+      $("trendSetSave").addEventListener("click", saveTrendSettings);
       let trendResizeTimer = null;
       window.addEventListener("resize", () => {
         clearTimeout(trendResizeTimer);
